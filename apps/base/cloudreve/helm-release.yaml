@@ -233,7 +233,7 @@ spec:
                   - until pg_isready -U cloudreve -d cloudreve -h cloudreve-pg-cluster-rw; do
                     sleep 5; done
                 - name: cloudreve-system-redis-wait
-                  image: docker.io/bitnamisecure/valkey:latest@sha256:3ab4091a7e3cb5f12184a3009cad1aefef50f424c0860d580a41675e38392ba5
+                  image: docker.io/bitnamisecure/valkey:latest@sha256:46cb2829ec1ea405424367e3dde952b31d31a39430c068faff0fd3fb81809d6e
                   command:
                   - /bin/sh
                   - -ec

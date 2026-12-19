@@ -90,7 +90,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: haproxy
-          image: haproxy:3.2-alpine@sha256:5d97434a423c2533cfeb42874d45cf6d69a840b60334582dfbfd5008e94c80be
+          image: haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62
           args:
             - haproxy
             - -W

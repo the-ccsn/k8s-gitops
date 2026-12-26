@@ -22,3 +22,21 @@ spec:
           labels: {severity: warning}
           annotations:
             summary: "Certificate {{ $labels.cert_manager_certificate_namespace_name }}/{{ $labels.name }} expires in less than seven days"
+        - alert: CertManagerCertificateRenewalOverdue
+          expr: >-
+            time() - max by (k8s_cluster_name, cert_manager_certificate_namespace_name, name)
+              (certmanager_certificate_renewal_timestamp_seconds > 0) > 86400
+          for: 30m
+          labels: {severity: warning}
+          annotations:
+            summary: "Certificate {{ $labels.cert_manager_certificate_namespace_name }}/{{ $labels.name }} is more than one day past scheduled renewal"
+            description: "Check CertificateRequest, Order and Challenge status and ACME connectivity. A Ready condition can remain true while renewal is stalled."
+        - alert: CertManagerCertificateExpired
+          expr: >-
+            min by (k8s_cluster_name, cert_manager_certificate_namespace_name, name)
+              (certmanager_certificate_not_after_timestamp_seconds > 0) < time()
+          for: 5m
+          labels: {severity: critical}
+          annotations:
+            summary: "Certificate {{ $labels.cert_manager_certificate_namespace_name }}/{{ $labels.name }} has expired"
+            description: "The reported expiry timestamp is in the past, independently of the Ready condition. Verify the certificate actually served by the endpoint."

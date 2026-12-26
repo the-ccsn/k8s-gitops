@@ -1171,10 +1171,10 @@
   }
   {
     imageName = "quay.io/jetstack/cert-manager-cainjector";
-    imageDigest = "sha256:6f5a644135887b2aa7d5cc145072fa56421560e3586ff1f184358022d490f4e1";
+    imageDigest = "sha256:453ca3e493397081a3331ae22109eda02c37cda0f6798d6117c2645f3127f520";
     finalImageName = "quay.io/jetstack/cert-manager-cainjector";
-    finalImageTag = "v1.20.2";
-    archiveHash = "sha256-tIBS8mb8WmVFgHvY5JK9Jr5uHSYJXv6+7XR37sKEkrE=";
+    finalImageTag = "v1.21.4";
+    archiveHash = "sha256-xkGTapsNEhZal7WUyZlsNPsnBi8GjjgfiPFUrr5br+M=";
     os = "linux";
     arch = "amd64";
     sources = [
@@ -1193,10 +1193,10 @@
   }
   {
     imageName = "quay.io/jetstack/cert-manager-controller";
-    imageDigest = "sha256:fe0623d7d04a382c888f03343a3a2da716e0d96ad3d5d790c0ebcbcb2a4329a5";
+    imageDigest = "sha256:797e6681925f16de9db1661c1aa59404ee47588e0a0a2ab2223a5747bc81a287";
     finalImageName = "quay.io/jetstack/cert-manager-controller";
-    finalImageTag = "v1.20.2";
-    archiveHash = "sha256-gyNKBHUd4jXiApWt9lGDPoYk1bEd3U7mTgEXeHe9lE0=";
+    finalImageTag = "v1.21.4";
+    archiveHash = "sha256-uvQpT5ywEXCyQDSPXDfV17NAhplE/07eTNVGKJn4/SA=";
     os = "linux";
     arch = "amd64";
     sources = [
@@ -1215,10 +1215,10 @@
   }
   {
     imageName = "quay.io/jetstack/cert-manager-startupapicheck";
-    imageDigest = "sha256:4e2a69b4a0cc9627905bbeecf720f95d5153ca39cacdab923d2748e73556792b";
+    imageDigest = "sha256:a8da9ba6a5c154c29c63d3724958ca59a08f450b04fbc6d6dbe770b451644e4b";
     finalImageName = "quay.io/jetstack/cert-manager-startupapicheck";
-    finalImageTag = "v1.20.2";
-    archiveHash = "sha256-+DOo9Rd8WTG/FwVH/siYGJG3KeaW5NmsPv0lqchli8Y=";
+    finalImageTag = "v1.21.4";
+    archiveHash = "sha256-349VdDOGj7EFVQwb3Lx9l7DBhfLfCrEQG8OHi95ukEw=";
     os = "linux";
     arch = "amd64";
     sources = [
@@ -1237,10 +1237,10 @@
   }
   {
     imageName = "quay.io/jetstack/cert-manager-webhook";
-    imageDigest = "sha256:baf651128b9f05c426cbd5e60e2036bf382c99ca270f49d0757d6f7d2452f4e5";
+    imageDigest = "sha256:28d1af89de94754473c10924624a9089cf6eaaf5881e119ec2ea89a53ce71924";
     finalImageName = "quay.io/jetstack/cert-manager-webhook";
-    finalImageTag = "v1.20.2";
-    archiveHash = "sha256-S8jLxPAgf6Vy3EXfp3FtPG8JjG54d7POKK/No75QIvM=";
+    finalImageTag = "v1.21.4";
+    archiveHash = "sha256-OSlVQCptwZnJAqQ5+HuPLpG/bhRseSrcOeQW5C78gZY=";
     os = "linux";
     arch = "amd64";
     sources = [

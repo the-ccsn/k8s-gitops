@@ -37,3 +37,15 @@ ACME latency has no value when there are no requests in the selected window.
 When updating, verify the pinned source hash, preserve its panel design, reapply
 these bindings and naming changes, and validate every variable and panel query
 against the collected metrics. Keep the dashboard UID and namespace meanings.
+
+## Renewal failure protection
+
+cert-manager v1.21.4 includes the fix for transient ACME network errors becoming
+terminal Challenges ([upstream #8747](https://github.com/cert-manager/cert-manager/issues/8747)).
+The controller metrics Service port is `http-metrics` in this chart version.
+
+Renewal more than one day overdue raises a warning after 30 minutes. An expired
+certificate raises a critical alert after five minutes, independently of Ready.
+The alerts preserve certificate namespace identity and aggregate away controller
+Pod labels. They do not restart controllers, remove Orders or renew certificates
+automatically.

@@ -27,6 +27,12 @@ spec:
   rules:
     - timeouts:
         request: 0s
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            set:
+              - name: Origin
+                value: https://nanokvm.ccsn.dev
       backendRefs:
         - group: networking.istio.io
           kind: Hostname

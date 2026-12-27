@@ -254,11 +254,28 @@ jobs:
       needs.flux-local-diff.result != 'skipped'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - name: Check for diff artifacts
+        id: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          count="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select(.name | startswith("flux-local-diff-")) | select(.expired == false)] | length')"
+          if [[ "$count" -gt 0 ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Download diff artifacts
+        if: ${{ steps.artifacts.outputs.available == 'true' }}
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           path: artifacts
@@ -268,8 +285,12 @@ jobs:
         id: build_comment
         env:
           COMMIT_SHA: ${{ github.sha }}
+          EXPECTED_COMPARISONS: >-
+            [{"cluster":"kubevirt-cluster-319","resource":"kustomization"},
+            {"cluster":"kubevirt-cluster-319","resource":"helmrelease"}]
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
         run: |
+          mkdir -p artifacts
           python3 scripts/build-flux-local-comment.py > combined-comment.md
           delimiter="$(openssl rand -hex 16)"
           {

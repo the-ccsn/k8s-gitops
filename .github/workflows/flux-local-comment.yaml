@@ -14,8 +14,8 @@ jobs:
   comment:
     if: ${{ github.event.workflow_run.event == 'pull_request' }}
     concurrency:
-      group: flux-local-comment-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_sha }}
-      cancel-in-progress: true
+      group: flux-local-comment-${{ github.event.workflow_run.head_sha }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -25,20 +25,27 @@ jobs:
       - name: Find associated pull request
         id: pull-request
         env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
-          REPOSITORY: ${{ github.repository }}
+          PULL_REQUESTS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
         run: |
           set -euo pipefail
-          if [[ -z "$PR_NUMBER" ]]; then
-            PR_NUMBER="$(gh api "repos/$REPOSITORY/commits/$HEAD_SHA/pulls" --jq '.[0].number // empty')"
-          fi
-          if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
-            echo "::notice::No associated pull request found; skipping comment."
-            exit 0
-          fi
-          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          pull_requests = json.loads(os.environ["PULL_REQUESTS"])
+          if not isinstance(pull_requests, list) or len(pull_requests) != 1:
+              print("::notice::Expected exactly one associated pull request; skipping comment.")
+              sys.exit(0)
+
+          number = pull_requests[0].get("number")
+          if not isinstance(number, int) or number <= 0:
+              print("::notice::No associated pull request number; skipping comment.")
+              sys.exit(0)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"number={number}\n")
+          PY
       - name: Check current pull request head
         id: current-head
         if: ${{ steps.pull-request.outputs.number != '' }}
@@ -57,7 +64,7 @@ jobs:
             echo "current=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Check for diff artifacts
-        id: artifacts
+        id: diff-data
         if: ${{ steps.current-head.outputs.current == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -65,20 +72,29 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          count="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+          job_count="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name | startswith("flux-local-diff")) | select(.conclusion != "skipped")] | length')"
+          if [[ "$job_count" -eq 0 ]]; then
+            echo "ran=false" >> "$GITHUB_OUTPUT"
+            echo "artifacts=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          artifact_count="$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100" \
             --jq '[.artifacts[] | select(.name | startswith("flux-local-diff-")) | select(.expired == false)] | length')"
-          if [[ "$count" -gt 0 ]]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
+          echo "ran=true" >> "$GITHUB_OUTPUT"
+          if [[ "$artifact_count" -gt 0 ]]; then
+            echo "artifacts=true" >> "$GITHUB_OUTPUT"
           else
-            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "artifacts=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Checkout trusted workflow code
-        if: ${{ steps.current-head.outputs.current == 'true' && steps.artifacts.outputs.available == 'true' }}
+        if: ${{ steps.diff-data.outputs.ran == 'true' }}
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
         with:
           ref: ${{ github.event.repository.default_branch }}
       - name: Download diff artifacts
-        if: ${{ steps.current-head.outputs.current == 'true' && steps.artifacts.outputs.available == 'true' }}
+        if: ${{ steps.diff-data.outputs.artifacts == 'true' }}
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           github-token: ${{ github.token }}
@@ -88,15 +104,19 @@ jobs:
           pattern: flux-local-diff-*
           merge-multiple: true
       - name: Create or update PR comment
-        if: ${{ steps.current-head.outputs.current == 'true' && steps.artifacts.outputs.available == 'true' }}
+        if: ${{ steps.diff-data.outputs.ran == 'true' }}
         env:
           COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
+          EXPECTED_COMPARISONS: >-
+            [{"cluster":"kubevirt-cluster-319","resource":"kustomization"},
+            {"cluster":"kubevirt-cluster-319","resource":"helmrelease"}]
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.pull-request.outputs.number }}
           REPOSITORY: ${{ github.repository }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
           set -euo pipefail
+          mkdir -p artifacts
           python3 scripts/build-flux-local-comment.py > comment.md
           python3 - <<'PY'
           import json

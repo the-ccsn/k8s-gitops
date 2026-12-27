@@ -256,13 +256,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Create GitHub App token
-        id: app-token
-        if: ${{ github.event_name == 'pull_request' }}
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
-        with:
-          client-id: ${{ vars.APP_CLIENT_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
       - name: Download diff artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
@@ -272,109 +267,14 @@ jobs:
       - name: Build combined PR comment
         id: build_comment
         env:
+          COMMIT_SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
         run: |
-          cat > build_comment.py <<'PYEOF'
-          import glob
-          import json
-          from collections import defaultdict
-
-          files = sorted(glob.glob("artifacts/**/*.json", recursive=True))
-          grouped = defaultdict(list)
-          base_refs = set()
-          total_resources = 0
-          total_changed = 0
-          total_no_change = 0
-          total_failed = 0
-
-          for file_path in files:
-            with open(file_path, "r", encoding="utf-8") as handle:
-              item = json.load(handle)
-            cluster = item.get("cluster", "unknown")
-            resource = item.get("resource", "unknown")
-            base_refs.add(item.get("base_ref", "unknown"))
-            outcome = item.get("outcome", "failure")
-            diff = item.get("diff", "") or ""
-            has_diff = bool(diff.strip())
-
-            status = "failed"
-            if outcome == "success":
-              status = "changed" if has_diff else "no-change"
-
-            grouped[cluster].append({
-              "resource": resource,
-              "status": status,
-              "diff": diff,
-            })
-
-            total_resources += 1
-            if status == "changed":
-              total_changed += 1
-            elif status == "no-change":
-              total_no_change += 1
-            else:
-              total_failed += 1
-
-          short_sha = "${{ github.sha }}"[:7]
-          base_summary = ", ".join(f"`{ref[:7]}`" for ref in sorted(base_refs))
-          diff_byte_budget = 48000 // max(1, total_changed)
-          print("## flux-local diff summary")
-          print()
-          print(f"Commit: `{short_sha}` | Base: {base_summary} | Clusters: {len(grouped)} | Comparisons: {total_resources}")
-          print(f"Changed: {total_changed} | No change: {total_no_change} | Failed: {total_failed}")
-          print()
-
-          if not grouped:
-            print("No matrix diff artifacts were found.")
-            print()
-          elif total_changed == 0 and total_failed == 0:
-            print("✅ No rendered changes relative to the baseline.")
-            print()
-          else:
-            for cluster in sorted(grouped):
-              entries = sorted(grouped[cluster], key=lambda entry: entry["resource"])
-              changed = sum(1 for entry in entries if entry["status"] == "changed")
-              no_change = sum(1 for entry in entries if entry["status"] == "no-change")
-              failed = sum(1 for entry in entries if entry["status"] == "failed")
-
-              if changed == 0 and failed == 0:
-                print(f"- Cluster `{cluster}`: ✅ no updates")
-                print()
-                continue
-
-              print(f"### Cluster: `{cluster}` ({len(entries)} comparisons: {changed} changed, {no_change} no-change, {failed} failed)")
-              print()
-
-              for entry in entries:
-                resource = entry["resource"]
-                status = entry["status"]
-                if status == "no-change":
-                  print(f"- Resource `{resource}`: ✅ no updates")
-                elif status == "failed":
-                  print(f"<details><summary>Resource `{resource}`: ❌ diff failed</summary>")
-                  print()
-                  print("Please inspect workflow logs for the `flux-local diff` step.")
-                  print()
-                  print("</details>")
-                else:
-                  print(f"<details><summary>Resource `{resource}`: ⚠️ updates detected</summary>")
-                  print()
-                  print("```diff")
-                  diff_bytes = entry["diff"].encode("utf-8")
-                  print(diff_bytes[:diff_byte_budget].decode("utf-8", errors="ignore").rstrip())
-                  print("```")
-                  if len(diff_bytes) > diff_byte_budget:
-                    print("Diff truncated; download the full diff from the workflow artifacts.")
-                  print()
-                  print("</details>")
-              print()
-          PYEOF
+          python3 scripts/build-flux-local-comment.py > combined-comment.md
           delimiter="$(openssl rand -hex 16)"
           {
             echo "body<<${delimiter}"
-            python3 build_comment.py
-            echo
-            echo "[Open workflow logs](${RUN_URL})"
+            cat combined-comment.md
             echo "${delimiter}"
           } >> "$GITHUB_OUTPUT"
       - name: Upload combined result to action summary
@@ -382,11 +282,3 @@ jobs:
           COMMENT_BODY: ${{ steps.build_comment.outputs.body }}
         run: |
           printf '%s\n' "$COMMENT_BODY" >> "$GITHUB_STEP_SUMMARY"
-      - name: Comment combined diff on PR
-        if: ${{ github.event_name == 'pull_request' }}
-        uses: mshick/add-pr-comment@8e4927817251f1ff60c001f04568532b38e0b4a0 # v3
-        with:
-          repo-token: ${{ steps.app-token.outputs.token }}
-          message-id: flux-local/${{ github.event.pull_request.number }}/combined
-          message-failure: Unable to post flux-local diff comment
-          message: ${{ steps.build_comment.outputs.body }}
